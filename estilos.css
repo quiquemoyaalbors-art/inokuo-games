@@ -346,3 +346,4 @@ html, body { overflow-x: clip; }
 .tramo.D, .tramo.A, .tramo.X, .tramo.P45, .tramo.P15, .tramo.P30 { min-width: 84px; }
 .tramo.A span, .tramo.D span { white-space: normal; }
 .tramo .ctl button { width: 24px; height: 24px; }
+.explica.pista { background: #FEF6D6; border-left: 6px solid var(--amarillo); margin-top: 10px; display: flex; flex-direction: column; gap: 4px; }

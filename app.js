@@ -491,7 +491,7 @@ function vApto(r, volver, sid) {
 // ================= PLANIFICA EL VIAJE =================
 function vPlanifica(r, volver, sid) {
 	const esc3 = toma(r.escenarios, 3);
-	const st = Object.fromEntries(esc3.map((e) => [e.id, {piezas: [], marcas: null, ok1: false, req: null, reqMarcas: null, ok2: false}]));
+	const st = Object.fromEntries(esc3.map((e) => [e.id, {piezas: [], marcas: null, ok1: false, req: null, reqMarcas: null, ok2: false, pistas: 0}]));
 	let act = esc3[0].id;
 	const NOM = {V: 'Viaje', D: 'Descanso', A: 'Parada para dar agua', X: 'Descarga', C: 'Conducción', P45: 'Pausa 45 min', P15: 'Pausa 15 min', P30: 'Pausa 30 min'};
 	const ICO = {V: 'camion', D: 'reloj', A: 'gota', X: 'vacas', C: 'camion', P45: 'reloj', P15: 'reloj', P30: 'reloj'};
@@ -530,6 +530,15 @@ function vPlanifica(r, volver, sid) {
 		}
 		return {marca: aPiezas(mejor.m), ok: mejor.ok};
 	}
+	// pistas sacadas de la propia solución: 1) qué piezas y en qué orden; 2) cuántas horas lleva cada tramo
+	function pistas(e) {
+		if (e.corto) return ['Basta con una sola pieza de viaje.', 'El viaje tiene que durar menos de 8 h.'];
+		if (e.conductor) return ['Necesitas: Conducción → Pausa → Conducción (la pausa puede ser de 45 min, o de 15 min y luego 30 min).', 'Cada tramo de conducción dura 4 h 30 min.'];
+		const sol = e.sol.map((x) => (e.id === 'equidos' && x[0] === 'A' ? ['D'] : x));
+		const orden = sol.map((x) => NOM[x[0]]).join(' → ');
+		const vs = sol.filter((x) => x[0] === 'V').map((x) => horas(x[1]));
+		return [`Necesitas ${sol.length} pieza${sol.length > 1 ? 's' : ''}: ${orden}.`, vs.length > 1 ? `Cada tramo de viaje dura ${vs[0]}.` : `El viaje dura ${vs[0]}.`];
+	}
 	function pinta() {
 		tabs();
 		const e = esc3.find((x) => x.id === act), s = st[e.id];
@@ -545,7 +554,8 @@ function vPlanifica(r, volver, sid) {
 				return `<div class="tramo ${p.t} ${mk}" style="width:${w}%">${ctl}<span>${NOM[p.t]}</span>${p.h !== undefined ? `<span>${horas(p.h)}</span>` : ''}</div>`;
 			}).join('')}</div>
 			<div class="marcas">${[0, 4, 8, 12, 16, 20, 24, 28].map((x) => `<span style="left:${(x / 30) * 100}%">${x} h</span>`).join('')}</div></div>
-			<div class="barra"><span class="marcador">Total <b>${horas(total)}</b></span><span class="esp"></span>${s.ok1 ? '' : `<button class="btn sec peq" id="vaciar">Vaciar</button><button class="btn" id="comp1" ${s.piezas.length ? '' : 'disabled'}>Comprobar</button>`}</div>
+			<div class="barra"><span class="marcador">Total <b>${horas(total)}</b></span><span class="esp"></span>${s.ok1 ? '' : `<button class="btn sec peq" id="pista" ${s.pistas >= 2 ? 'disabled' : ''}>Pista</button><button class="btn sec peq" id="vaciar">Vaciar</button><button class="btn" id="comp1" ${s.piezas.length ? '' : 'disabled'}>Comprobar</button>`}</div>
+			${s.pistas && !s.ok1 ? `<div class="explica pista">${pistas(e).slice(0, s.pistas).map((t, i) => `<div><b>Pista ${i + 1}:</b> ${esc(t)}</div>`).join('')}</div>` : ''}
 			<div id="res1">${s.marcas ? (s.ok1 ? `<div class="explica bien"><div class="et">✓ ¡Bien planificado!</div>${esc(e.e)}<div class="ref">Tema ${esc(e.tema)}</div></div>` : `<div class="explica mal"><div class="et">✗ Revisa las piezas en naranja</div>${s.piezas.length < (e.sol || [1, 1, 1]).length ? 'Faltan piezas. ' : ''}Prueba otra vez.</div>`) : ''}</div></div>`;
 		if (s.ok1 && e.largo) {
 			if (!s.req) s.req = baraja(r.requisitos).map((q) => ({...q, m: false}));
@@ -563,6 +573,7 @@ function vPlanifica(r, volver, sid) {
 			else { const paso = p.t === 'C' ? 0.5 : 1; p.h = Math.min(30, Math.max(0, p.h + (b.dataset.a === '+' ? paso : -paso))); }
 			s.marcas = null; pinta();
 		});
+		$('#pista') && ($('#pista').onclick = () => { s.pistas = Math.min(2, s.pistas + 1); pinta(); });
 		$('#vaciar') && ($('#vaciar').onclick = () => { s.piezas = []; s.marcas = null; pinta(); });
 		$('#comp1') && ($('#comp1').onclick = () => { const ev = evalua(e, s.piezas); s.marcas = ev.marca; s.ok1 = ev.ok; s.int1 = (s.int1 || 0) + 1; pinta(); });
 		$$('[data-q]').forEach((c) => c.onchange = () => { s.req[+c.dataset.q].m = c.checked; s.reqMarcas = null; pinta(); });
