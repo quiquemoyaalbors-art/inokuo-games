@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta name="robots" content="noindex, nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>INOKUO FORMACIÓN · Recursos interactivos</title>
+<meta name="claude:search" content="Aplicación web de recursos interactivos de INOKUO FORMACIÓN para dos cursos: bienestar animal en el transporte de animales vivos y personal que trabaja con ganado porcino. El alumno elige el curso y resuelve prácticas en las que busca deficiencias sobre un dibujo, además de actividades de memory, unir con flechas, clasificar, ordenar pasos y preguntas de situación. Estilo verde y amarillo con ilustraciones planas.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#046342">
+<meta name="application-name" content="Inokuo Games">
+<meta name="apple-mobile-web-app-title" content="Inokuo Games">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icono-192.png">
+<link rel="stylesheet" href="estilos.css?v=4">
+</head>
+<body>
+<div class="swoosh swoosh-tr" aria-hidden="true"><svg viewBox="0 0 400 300"><path d="M400,0 L400,210 C320,120 210,60 60,40 C170,10 300,0 400,0Z" fill="#046342"/><path d="M400,170 L400,250 C330,150 240,100 120,80 C240,70 340,110 400,170Z" fill="#F8CF3D"/></svg></div>
+<div class="swoosh swoosh-bl" aria-hidden="true"><svg viewBox="0 0 400 300"><path d="M0,300 L0,90 C80,180 190,240 340,260 C230,290 100,300 0,300Z" fill="#046342"/><path d="M0,130 L0,50 C70,150 160,200 280,220 C160,230 60,190 0,130Z" fill="#F8CF3D"/></svg></div>
+<header class="cab">
+  <a href="#inicio" class="cab-logo" aria-label="Inicio"><img src="img/logo.png" alt="INOKUO FORMACIÓN"></a>
+  <nav class="migas" id="migas"></nav>
+</header>
+<main id="app" tabindex="-1"></main>
+<div id="modal" class="modal" hidden></div>
+<script>window.APP_V = "4";</script>
+<script src="supabase-config.js?v=4"></script>
+<script src="acceso.js?v=4"></script>
+<script>if ('serviceWorker' in navigator && location.protocol === 'https:' && !document.documentElement.dataset.curso) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+</body>
+</html>
