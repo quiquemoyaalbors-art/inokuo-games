@@ -545,7 +545,7 @@ function vPlanifica(r, volver, sid) {
 		const tipos = e.conductor ? ['C', 'P45', 'P15', 'P30'] : ['V', 'D', 'X']; // el agua se da durante el descanso: no hay pieza aparte
 		const total = s.piezas.reduce((a, p) => a + (p.h ?? DUR[p.t]), 0);
 		let h = `<div class="tarjeta panel"><h3>${esc(e.titulo)}</h3><p style="margin:0 0 6px;font-weight:600">${esc(e.pide)}</p>
-			${e.conductor ? '' : '<p class="nota ayuda-plan"><b>Descanso:</b> parada en la que los animales descansan y se les da agua. Ajusta las horas de cada pieza con − y +.</p>'}
+			${e.conductor ? '' : '<p class="nota ayuda-plan"><b>Descanso:</b> parada en la que los animales descansan; durante el descanso se les da agua y, si es necesario, alimento. Ajusta las horas de cada pieza con − y +.</p>'}
 			<div class="paleta">${tipos.map((t) => `<button class="btn sec peq" data-t="${t}" ${s.ok1 ? 'disabled' : ''}>${icoT(ICO[t])} + ${NOM[t]}</button>`).join('')}</div>
 			<div class="linea"><div class="eje" id="eje">${s.piezas.map((p, i) => {
 				const d = p.h ?? DUR[p.t], w = Math.max(d, 0) / 30 * 100;
