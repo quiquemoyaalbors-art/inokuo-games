@@ -92,6 +92,9 @@ function pantalla(aviso) {
 	document.getElementById('ac-email').focus();
 }
 
+// Si el navegador devuelve una copia antigua de la página que mostraba el acceso, y ya hay sesión, se entra directamente
+window.addEventListener('pageshow', (e) => { if (e.persisted && document.getElementById('f-acceso') && lee()) location.reload(); });
+
 (async () => {
 	if (!URL_ || !KEY) { pantalla('Falta configurar el acceso (supabase-config.js).'); return; }
 	const s = await sesionValida();

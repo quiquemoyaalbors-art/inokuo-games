@@ -89,7 +89,11 @@ function ruta() {
 	if (h.length > 3) h = [h[0], h[1], h.slice(2).join('-')];
 	if (CURSO_FIJO && !h.length) h = [CURSO_FIJO];
 	const [c, tipo, id] = h;
-	enJuego = !!(c && CURSOS[c] && ['p', 'r', 'a'].includes(tipo));
+	// aviso «Gira el móvil» solo en los juegos que necesitan la pantalla ancha: todas las prácticas «¿Qué falla?»,
+	// el memory, unir con flechas e inspecciona el vehículo. El resto (¿apto?, planifica, ordenar, clasificar,
+	// ¿qué harías tú?) se juega bien en vertical.
+	const CON_GIRO = ['memory', 'unir', 'inspecciona'];
+	enJuego = !!(c && CURSOS[c] && (tipo === 'p' || (tipo === 'r' && CON_GIRO.includes(id))));
 	if (typeof GIRO !== 'undefined' && GIRO.pinta) GIRO.pinta();
 	window.scrollTo(0, 0);
 	const inicio = CURSO_FIJO ? [] : [['Inicio', '#inicio']];
@@ -130,7 +134,7 @@ function vistaInicio() {
 			<div class="icos">${icoT('camion')}${icoT('vacas')}${icoT('caballo')}${icoT('perro')}</div>
 			<div class="det">${D.practicas.bat.length} prácticas «¿Qué falla?» · 7 recursos didácticos</div><span class="btn entrar">Entrar al curso</span></a>
 		<a class="tarjeta curso ficha" href="#porcino"><span class="grado">${CURSOS.porcino.chip}</span><div class="nombre">${CURSOS.porcino.nombre}</div>
-			<div class="icos">${icoP('cerdo')}${icoP('cerda')}${icoP('lechon')}${icoP('nave')}</div>
+			<div class="icos">${icoT('cerdo')}${icoT('cerdaLechones')}${icoT('nave')}${icoT('fonendo')}</div>
 			<div class="det">${D.practicas.porcino.length} prácticas «¿Qué falla?» · ${D.actividades.length} actividades</div><span class="btn entrar">Entrar al curso</span></a>
 	</div>`;
 }
@@ -277,7 +281,7 @@ function vistaPractica(p, volver, sid) {
 function vMemory(r, volver, sid) {
 	const pares = [...r.libertades.map((x) => ({...x, lib: true})), ...toma(r.conceptos, 3)];
 	const cartas = baraja(pares.flatMap((pp, i) => [{par: i, tipo: 'c'}, {par: i, tipo: 'e'}]));
-	// fallo: las dos cartas se quedan boca arriba hasta el siguiente toque, para leerlas con calma
+	// fallo: las dos cartas se quedan boca arriba 4,5 s para leerlas (o hasta tocar otra carta)
 	const S = {vistas: [], res: new Set(), intentos: 0, bloq: false, fallo: null};
 	app.innerHTML = titulo(r.titulo, r.consigna) + `<div class="barra"><span class="marcador">Parejas <b id="pares">0</b> / 8</span><span class="marcador">Intentos <b id="int">0</b></span></div><div id="memo-aviso" class="memo-aviso" aria-live="polite"></div>
 		<div class="memory">${cartas.map((c, k) => {
@@ -288,6 +292,7 @@ function vMemory(r, volver, sid) {
 	const els = $$('.carta');
 	const aviso = $('#memo-aviso');
 	function tapaFallo() {
+		clearTimeout(S.tFallo);
 		if (!S.fallo) return;
 		S.fallo.forEach((x) => els[x].classList.remove('vista', 'no-pareja'));
 		S.fallo = null; S.vistas = []; aviso.textContent = '';
@@ -311,7 +316,8 @@ function vMemory(r, volver, sid) {
 			// no son pareja: se quedan a la vista; se tapan al tocar otra carta
 			S.fallo = [a, b];
 			[a, b].forEach((x) => els[x].classList.add('no-pareja'));
-			aviso.textContent = 'No son pareja. Léelas con calma y toca cualquier carta para seguir.';
+			aviso.textContent = 'No son pareja.';
+			S.tFallo = setTimeout(tapaFallo, 4500); // tiempo para leerlas; tocar otra carta las tapa antes
 		}
 	});
 	function final() {
@@ -487,9 +493,9 @@ function vPlanifica(r, volver, sid) {
 	const esc3 = toma(r.escenarios, 3);
 	const st = Object.fromEntries(esc3.map((e) => [e.id, {piezas: [], marcas: null, ok1: false, req: null, reqMarcas: null, ok2: false}]));
 	let act = esc3[0].id;
-	const NOM = {V: 'Viaje', D: 'Descanso 1 h', A: 'Agua', X: 'Descarga', C: 'Conducción', P45: 'Pausa 45 min', P15: 'Pausa 15 min', P30: 'Pausa 30 min'};
+	const NOM = {V: 'Viaje', D: 'Descanso', A: 'Parada para dar agua', X: 'Descarga', C: 'Conducción', P45: 'Pausa 45 min', P15: 'Pausa 15 min', P30: 'Pausa 30 min'};
 	const ICO = {V: 'camion', D: 'reloj', A: 'gota', X: 'vacas', C: 'camion', P45: 'reloj', P15: 'reloj', P30: 'reloj'};
-	const DUR = {D: 1, A: 0, X: 0, P45: 0.75, P15: 0.25, P30: 0.5};
+	const DUR = {A: 0, X: 0, P45: 0.75, P15: 0.25, P30: 0.5};
 	const horas = (h) => (h % 1 ? `${Math.floor(h)} h ${Math.round((h % 1) * 60)} min` : `${h} h`);
 	app.innerHTML = titulo(r.titulo, r.consigna) + `<div class="pestanas" id="tabs"></div><div id="cuerpo"></div>
 		<div class="barra"><span class="esp"></span><button class="btn sec" id="otra">Otra partida</button></div>`;
@@ -500,9 +506,15 @@ function vPlanifica(r, volver, sid) {
 	}
 	const hecho = (e) => st[e.id].ok1 && (!e.largo || st[e.id].ok2);
 	function evalua(e, pz) {
-		const seq = pz.map((p) => (p.t === 'V' || p.t === 'C' ? [p.t, p.h] : [p.t]));
+		// el descanso ya incluye dar agua: una parada de agua pegada a un descanso no cuenta como pieza aparte
+		const junto = (i) => e.id !== 'equidos' && pz[i].t === 'A' && (pz[i - 1]?.t === 'D' || pz[i + 1]?.t === 'D');
+		const idx = pz.map((_, i) => i).filter((i) => !junto(i));
+		const pz2 = idx.map((i) => pz[i]);
+		// devuelve las marcas en el orden de las piezas que ve el alumno (el agua junto al descanso, en verde)
+		const aPiezas = (m) => { const out = pz.map((_, i) => junto(i)); idx.forEach((i, k) => { out[i] = m[k]; }); return out; };
+		const seq = pz2.map((p) => (p.h !== undefined ? [p.t, p.h] : [p.t]));
 		const marca = seq.map(() => false);
-		if (e.corto) { seq.forEach((s, i) => { marca[i] = s[0] === 'V' && s[1] <= 8 && seq.length === 1; }); return {marca, ok: seq.length === 1 && marca[0]}; }
+		if (e.corto) { seq.forEach((s, i) => { marca[i] = s[0] === 'V' && s[1] <= 8 && seq.length === 1; }); return {marca: aPiezas(marca), ok: seq.length === 1 && marca[0]}; }
 		const candidatos = e.conductor ? [[['C', 4.5], ['P45'], ['C', 4.5]], [['C', 4.5], ['P15'], ['P30'], ['C', 4.5]]] : [e.sol];
 		let mejor = null;
 		for (const sol of candidatos) {
@@ -510,19 +522,21 @@ function vPlanifica(r, volver, sid) {
 			const m = seq.map((s, i) => {
 				const o = sol[i]; if (!o) return false;
 				const t = e.id === 'equidos' && s[0] === 'D' ? 'A' : s[0];
-				return t === o[0] && (o[1] === undefined || o[1] === s[1]);
+				if (s[0] === 'D' && e.id !== 'equidos' && !(s[1] >= 1)) return false; // el descanso dura al menos 1 h (en équidos basta la parada con agua cada 8 h)
+				return t === o[0] && (o[1] === undefined || s[0] === 'D' || o[1] === s[1]);
 			});
 			const aciertos = m.filter(Boolean).length;
 			if (!mejor || aciertos > mejor.a) mejor = {m, a: aciertos, ok: aciertos === sol.length && seq.length === sol.length};
 		}
-		return {marca: mejor.m, ok: mejor.ok};
+		return {marca: aPiezas(mejor.m), ok: mejor.ok};
 	}
 	function pinta() {
 		tabs();
 		const e = esc3.find((x) => x.id === act), s = st[e.id];
-		const tipos = e.conductor ? ['C', 'P45', 'P15', 'P30'] : ['V', 'D', 'A', 'X'];
+		const tipos = e.conductor ? ['C', 'P45', 'P15', 'P30'] : ['V', 'D', 'X']; // el agua se da durante el descanso: no hay pieza aparte
 		const total = s.piezas.reduce((a, p) => a + (p.h ?? DUR[p.t]), 0);
 		let h = `<div class="tarjeta panel"><h3>${esc(e.titulo)}</h3><p style="margin:0 0 6px;font-weight:600">${esc(e.pide)}</p>
+			${e.conductor ? '' : '<p class="nota ayuda-plan"><b>Descanso:</b> parada en la que los animales descansan y se les da agua. Ajusta las horas de cada pieza con − y +.</p>'}
 			<div class="paleta">${tipos.map((t) => `<button class="btn sec peq" data-t="${t}" ${s.ok1 ? 'disabled' : ''}>${icoT(ICO[t])} + ${NOM[t]}</button>`).join('')}</div>
 			<div class="linea"><div class="eje" id="eje">${s.piezas.map((p, i) => {
 				const d = p.h ?? DUR[p.t], w = Math.max(d, 0) / 30 * 100;
@@ -542,11 +556,11 @@ function vPlanifica(r, volver, sid) {
 		if (!quedan.length) h += `<div class="aviso" style="margin-top:18px"><span style="flex:1">¡Has completado los tres escenarios!</span><button class="btn ama" id="fin">Ver resultado</button></div>`;
 		else if (hecho(e)) h += `<div class="aviso" style="margin-top:18px"><span style="flex:1">Escenario completado. Te quedan ${quedan.length}.</span><button class="btn ama" id="sig">Siguiente escenario</button></div>`;
 		$('#cuerpo').innerHTML = h;
-		$$('.paleta button').forEach((b) => b.onclick = () => { const t = b.dataset.t; s.piezas.push(t === 'V' ? {t, h: 4} : t === 'C' ? {t, h: 2} : {t}); s.marcas = null; pinta(); });
+		$$('.paleta button').forEach((b) => b.onclick = () => { const t = b.dataset.t; s.piezas.push(t === 'V' || t === 'C' || t === 'D' ? {t, h: 0} : {t}); /* las horas empiezan en 0: las pone el alumno */ s.marcas = null; pinta(); });
 		$$('.ctl button').forEach((b) => b.onclick = () => {
 			const p = s.piezas[+b.dataset.i];
 			if (b.dataset.a === 'x') s.piezas.splice(+b.dataset.i, 1);
-			else { const paso = p.t === 'C' ? 0.5 : 1; p.h = Math.min(30, Math.max(paso, p.h + (b.dataset.a === '+' ? paso : -paso))); }
+			else { const paso = p.t === 'C' ? 0.5 : 1; p.h = Math.min(30, Math.max(0, p.h + (b.dataset.a === '+' ? paso : -paso))); }
 			s.marcas = null; pinta();
 		});
 		$('#vaciar') && ($('#vaciar').onclick = () => { s.piezas = []; s.marcas = null; pinta(); });
