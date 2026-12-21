@@ -1,5 +1,5 @@
 // Inokuo Games: primero red, y si no hay conexión, la copia guardada.
-const C = 'inokuo-games-v3';
+const C = 'inokuo-games-v4';
 self.addEventListener('install', (e) => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', (e) => {

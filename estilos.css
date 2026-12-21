@@ -139,7 +139,7 @@ h3.sub { color: var(--texto); font-weight: 700; font-size: 17px; margin: 18px 0 
 .carta .frente .ico { width: 44px; height: 44px; flex: none; }
 .carta.no-pareja .frente { border-color: #C2410C; box-shadow: 0 0 0 3px #FFE4D2, 0 6px 18px rgba(0, 0, 0, .1); }
 .carta.resuelta .frente { background: var(--verdecl); border-color: var(--verde); padding-bottom: 24px; }
-.carta.resuelta .frente::after { content: '✓ Resuelta'; position: absolute; bottom: 6px; right: 10px; font-size: 11px; color: var(--verde); font-weight: 800; }
+.carta.resuelta .frente::after { content: var(--t-resuelta, '✓ Resuelta'); position: absolute; bottom: 6px; right: 10px; font-size: 11px; color: var(--verde); font-weight: 800; }
 @media (max-width: 900px) { .memory { gap: 8px; } .carta { min-height: 120px; } .carta .cara { padding: 10px 6px; border-radius: 14px; } .carta .frente { font-size: 12px; } .carta .frente.concepto { font-size: 13px; } .carta .frente .ico { width: 32px; height: 32px; } }
 @media (max-width: 520px) { .memory { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
@@ -260,7 +260,7 @@ h3.sub { color: var(--texto); font-weight: 700; font-size: 17px; margin: 18px 0 
 .hueco .n { width: 42px; flex-shrink: 0; border-radius: 50%; height: 42px; background: var(--verde); color: #fff; display: grid; place-items: center; font-weight: 800; margin-top: 6px; }
 .hueco .sitio { flex: 1; min-height: 56px; border: 2px dashed var(--linea); border-radius: 16px; display: flex; align-items: stretch; background: rgba(255, 255, 255, .6); }
 .hueco .sitio .pieza { flex: 1; }
-.hueco .sitio:empty::after { content: 'Suelta aquí un paso'; color: var(--gris); font-size: 14px; font-weight: 600; margin: auto; }
+.hueco .sitio:empty::after { content: var(--t-suelta, 'Suelta aquí un paso'); color: var(--gris); font-size: 14px; font-weight: 600; margin: auto; }
 .pendientes { display: flex; flex-direction: column; gap: 10px; }
 .firma select { font: inherit; font-size: 14px; padding: 8px; border-radius: 10px; border: 2px solid var(--linea); margin-top: 8px; width: 100%; }
 
@@ -347,3 +347,32 @@ html, body { overflow-x: clip; }
 .tramo.A span, .tramo.D span { white-space: normal; }
 .tramo .ctl button { width: 24px; height: 24px; }
 .explica.pista { background: #FEF6D6; border-left: 6px solid var(--amarillo); margin-top: 10px; display: flex; flex-direction: column; gap: 4px; }
+/* selector de idioma (cabecera) */
+.idioma { margin-inline-start: 8px; flex: none; font: inherit; font-size: 13px; font-weight: 700; color: var(--verde); background: #fff; border: 2px solid var(--verde); border-radius: 999px; padding: 6px 10px; max-width: 150px; cursor: pointer; }
+@media (max-width: 600px) { .idioma { max-width: 124px; padding: 5px 4px 5px 8px; font-size: 12px; } }
+/* aviso de reseña */
+.resena { text-align: center; }
+.resena .estrellas { font-size: 34px; letter-spacing: 4px; color: #F8CF3D; text-shadow: 0 1px 0 #C9A21C; }
+.resena h2 { margin: 6px 0 8px; color: var(--verde); }
+.resena .ico { display: none; }
+/* árabe: escritura de derecha a izquierda; la flecha de las migas se gira y las flechas de «unir» siguen de izquierda a derecha */
+html[dir="rtl"] body { font-family: Montserrat, "Segoe UI", Tahoma, "Noto Naskh Arabic", "Geeza Pro", Arial, sans-serif; }
+html[dir="rtl"] .migas .sep { display: inline-block; transform: scaleX(-1); }
+html[dir="rtl"] .unir { direction: ltr; }
+html[dir="rtl"] .unir .pieza, html[dir="rtl"] .unir .destino { direction: rtl; }
+html[dir="rtl"] .linea { direction: ltr; }
+html[dir="rtl"] .linea .tramo span { direction: rtl; }
+.cab .idioma { margin-inline-start: auto; }
+.cab .idioma ~ .salir, .cab .idioma ~ .btn-fs { margin-left: 0; margin-inline-start: 8px; }
+/* cabecera con selector de idioma: en móvil las migas bajan a su propia línea; la cabecera no se invierte en árabe */
+.cab { direction: ltr; flex-wrap: wrap; row-gap: 4px; }
+html[dir="rtl"] .cab .migas { direction: rtl; }
+@media (max-width: 700px) { .cab .migas { order: 5; flex-basis: 100%; } }
+.tramo.X, .tramo.P45, .tramo.P15, .tramo.P30 { min-width: max-content; padding: 0 9px; }
+.tramo.V, .tramo.C { min-width: max-content; padding: 0 9px; }
+.situ .q { min-width: 0; }
+@media (max-width: 600px) { .situ { padding: 20px; } .situ .arriba { gap: 14px; } .situ .arriba .ico { width: 78px; height: 78px; } .situ .q { font-size: 19px; } }
+/* en árabe, «← No apto» sigue a la izquierda, como la flecha y el gesto de deslizar */
+html[dir="rtl"] .decide { direction: ltr; }
+#ac-entrar { justify-content: center; text-align: center; }
+.resena ~ * { justify-content: center; }

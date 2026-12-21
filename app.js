@@ -11,6 +11,83 @@ let limpiar = [];
 let enJuego = false; // true dentro de una práctica, recurso o actividad (la pantalla «Gira el móvil» solo sale ahí)   // funciones a ejecutar al cambiar de pantalla (temporizadores, listeners)
 const CURSO_FIJO = (document.documentElement.dataset.curso || '').trim(); // en el paquete SCORM, un solo curso
 
+// ---------- idiomas ----------
+// La app se escribe en castellano. En otro idioma, cada texto que aparece en pantalla (también los rótulos de los dibujos)
+// se cambia por su traducción de DATOS.i18n: {claves: [textos en castellano], fr: [...], ar: [...], ...} en el mismo orden.
+// Los textos con números se buscan como plantilla: «Tienes 3 de 9 bien» → «Tienes {0} de {1} bien».
+const IDIOMAS = [['es', 'Español'], ['fr', 'Français'], ['ar', 'العربية'], ['ro', 'Română'], ['pt', 'Português (BR)'], ['en', 'English']];
+const LANG = (() => { try { const l = localStorage.getItem('inokuo-games-idioma') || 'es'; return IDIOMAS.some((x) => x[0] === l) ? l : 'es'; } catch (e) { return 'es'; } })();
+const norma = (t) => String(t).replace(/\s+/g, ' ').trim();
+const I18N = (() => {
+	const t = D.i18n;
+	if (LANG === 'es' || !t || !t[LANG]) return null;
+	const m = new Map();
+	t.claves.forEach((k, i) => { const v = t[LANG][i]; if (v) m.set(norma(k), v); });
+	return m;
+})();
+function tr(s) {
+	if (!I18N || !s) return s;
+	const n = norma(s);
+	if (!n || !/\p{L}/u.test(n)) return s;
+	let v = I18N.get(n);
+	if (v === undefined) {
+		const nums = [];
+		const k = n.replace(/\d+(?:[.,:/]\d+)*/g, (x) => { nums.push(x); return '{' + (nums.length - 1) + '}'; });
+		if (nums.length) { const w = I18N.get(k); if (w !== undefined) v = w.replace(/\{(\d+)\}/g, (_, i) => nums[+i] ?? ''); }
+	}
+	if (v === undefined && /[.:]$/.test(n)) { const w = I18N.get(n.slice(0, -1)); if (w !== undefined) v = w + n.slice(-1); }
+	// prefijos que pone la app delante de un texto de contenido: «3. », «✓ », «✗ », «. », «· »
+	if (v === undefined) { const m = n.match(/^(\d+\.\s|[✓✗]\s|[.·]\s)(.+)$/); if (m) { const w = tr(m[2]); if (w !== m[2]) v = m[1] + w.trim(); } }
+	if (v === undefined) return s;
+	return s.match(/^\s*/)[0] + v + s.match(/\s*$/)[0];
+}
+// en árabe, «9 h» o «45 min» se aíslan de izquierda a derecha; si no, el navegador los enseña al revés («h 9»)
+const aisla = (t) => LANG !== 'ar' || /\u2066/.test(t) ? t : t.replace(/\d+(?:[.,:]\d+)*\s?(?:h|min|km|kg|cm|mm|m|°C|%)(?![A-Za-z])(?:\s\d+\s?min)?/g, '\u2066$&\u2069');
+const puesto = new WeakMap();
+function trNodo(n) {
+	if (puesto.get(n) === n.data) return;
+	const p = n.parentNode; if (p && /^(SCRIPT|STYLE)$/.test(p.nodeName)) return;
+	const v = aisla(tr(n.data));
+	if (v !== n.data) {
+		// rótulo dentro de un dibujo: si la traducción es más larga que el original, se comprime para que no se salga del cartel
+		const svgTxt = p && p.namespaceURI === 'http://www.w3.org/2000/svg' && p.getComputedTextLength ? p : null;
+		let w0 = 0; try { w0 = svgTxt ? svgTxt.getComputedTextLength() : 0; } catch (e) {}
+		n.data = v;
+		if (w0 > 0) { let w1 = 0; try { w1 = svgTxt.getComputedTextLength(); } catch (e) {} if (w1 > w0 * 1.1) { svgTxt.setAttribute('textLength', (w0 * 1.1).toFixed(1)); svgTxt.setAttribute('lengthAdjust', 'spacingAndGlyphs'); } }
+	}
+	puesto.set(n, n.data);
+}
+function traduce(raiz) {
+	if (raiz.nodeType === 3) return trNodo(raiz);
+	const w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT);
+	for (let n = w.nextNode(); n; n = w.nextNode()) trNodo(n);
+	(raiz.matches && raiz.matches('[title],[aria-label],[placeholder],[alt]') ? [raiz] : []).concat(Array.from(raiz.querySelectorAll ? raiz.querySelectorAll('[title],[aria-label],[placeholder],[alt]') : [])).forEach((e) =>
+		['title', 'aria-label', 'placeholder', 'alt'].forEach((a) => { const x = e.getAttribute(a); if (x) { const v = tr(x); if (v !== x) e.setAttribute(a, v); } }));
+}
+document.documentElement.lang = LANG === 'pt' ? 'pt-BR' : LANG;
+document.documentElement.dir = LANG === 'ar' ? 'rtl' : 'ltr';
+if (I18N) {
+	new MutationObserver((ms) => ms.forEach((m) => { if (m.type === 'characterData') trNodo(m.target); else m.addedNodes.forEach(traduce); }))
+		.observe(document.body, {childList: true, subtree: true, characterData: true});
+	traduce(document.body);
+	document.title = tr(document.title);
+	// textos que pone la hoja de estilos (content)
+	document.documentElement.style.setProperty('--t-suelta', JSON.stringify(tr('Suelta aquí un paso')));
+	document.documentElement.style.setProperty('--t-resuelta', JSON.stringify('✓ ' + tr('Resuelta')));
+}
+// selector de idioma en la cabecera (el acceso lo pone antes de entrar; aquí se reutiliza o se crea)
+(() => {
+	let sel = document.getElementById('idioma');
+	if (!sel) {
+		sel = document.createElement('select');
+		sel.id = 'idioma'; sel.className = 'idioma'; sel.setAttribute('aria-label', 'Idioma');
+		sel.innerHTML = IDIOMAS.map(([k, n]) => `<option value="${k}">${n}</option>`).join('');
+		(document.querySelector('.cab') || document.body).appendChild(sel);
+		sel.onchange = () => { try { localStorage.setItem('inokuo-games-idioma', sel.value); } catch (e) {} location.reload(); };
+	}
+	sel.value = LANG;
+})();
+
 // ---------- utilidades ----------
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -230,8 +307,8 @@ function vistaPractica(p, volver, sid) {
 		if (total >= N && S.modo === 'mal' && !S.fin) {
 			S.fin = true;
 			const seg = Math.round((Date.now() - S.t0) / 1000);
-			const msg = S.mostrado.size ? `Has encontrado ${S.hallado.size} de ${N} deficiencias.` : `¡Muy bien! Has encontrado las ${N} deficiencias en ${mmss(seg)}${S.pistas ? ` con ${S.pistas} pista${S.pistas > 1 ? 's' : ''}` : ''}.`;
-			$('#aviso').innerHTML = `<div class="aviso"><span style="flex:1">${msg} Ahora mira cómo sería si se corrigieran.</span><button class="btn ama" id="verbien">Ver la situación correcta</button></div>`;
+			const msg = S.mostrado.size ? `<span>Has encontrado ${S.hallado.size} de ${N} deficiencias.</span>` : `<span>¡Muy bien! Has encontrado las ${N} deficiencias en ${mmss(seg)}.</span>${S.pistas ? ` <span>Pistas usadas: ${S.pistas}.</span>` : ''}`;
+			$('#aviso').innerHTML = `<div class="aviso"><span style="flex:1">${msg} <span>Ahora mira cómo sería si se corrigieran.</span></span><button class="btn ama" id="verbien">Ver la situación correcta</button></div>`;
 			$('#verbien').onclick = () => cambia('bien');
 			SCORM.puntua(sid, Math.round((100 * S.hallado.size) / N));
 		}
@@ -321,7 +398,7 @@ function vMemory(r, volver, sid) {
 		}
 	});
 	function final() {
-		pantallaFinal({id: sid, pct: Math.max(0, Math.round(100 - (S.intentos - 8) * 4)), grande: '8 / 8', txt: `Has encontrado todas las parejas en <b>${S.intentos} intentos</b>.<br>Las cinco libertades son la base del bienestar animal: alimento y agua, confort, salud, ausencia de miedo y comportamiento natural.`, otra: () => vMemory(r, volver, sid), volver});
+		pantallaFinal({id: sid, pct: Math.max(0, Math.round(100 - (S.intentos - 8) * 4)), grande: '8 / 8', txt: `<span>Has encontrado todas las parejas.</span> <span>Intentos: <b>${S.intentos}</b></span><br>Las cinco libertades son la base del bienestar animal: alimento y agua, confort, salud, ausencia de miedo y comportamiento natural.`, otra: () => vMemory(r, volver, sid), volver});
 	}
 }
 
@@ -466,7 +543,7 @@ function vApto(r, volver, sid) {
 		$('#ac').textContent = S.res.filter((x) => x.ok).length;
 		$('#caso').classList.add(apto ? 'va-der' : 'va-izq');
 		const hist = $('#hist'); $('.nota', hist)?.remove();
-		hist.insertAdjacentHTML('afterbegin', `<div class="corr ${ok ? 'ok' : 'ko'}"><div class="r">${ok ? '✓ Correcto' : '✗ Incorrecto'} · ${c.s ? 'Apto' : 'No apto'}</div><div><b>${esc(c.t)}</b></div><div>${esc(c.e)}</div><div class="tema">Tema ${esc(c.tema)}</div></div>`);
+		hist.insertAdjacentHTML('afterbegin', `<div class="corr ${ok ? 'ok' : 'ko'}"><div class="r">${ok ? '✓ Correcto' : '✗ Incorrecto'} · ${c.s ? 'Apto' : 'No apto'}</div><div><b>${esc(c.t)}</b></div><div>${esc(c.e)}</div><div class="tema">Tema <span>${esc(c.tema)}</span></div></div>`);
 		setTimeout(() => { S.k++; S.bloq = false; if (S.k < mazo.length) muestra(); else final(); }, 420);
 	}
 	$('#no').onclick = () => decide(false); $('#si').onclick = () => decide(true);
@@ -483,7 +560,7 @@ function vApto(r, volver, sid) {
 	function final() {
 		const ok = S.res.filter((x) => x.ok).length, mal = S.res.filter((x) => !x.ok);
 		pantallaFinal({id: sid, pct: Math.round((100 * ok) / mazo.length), grande: `${ok} / ${mazo.length}`, txt: 'aciertos',
-			extra: mal.length ? `<h3 style="color:var(--naranja)">Tarjetas falladas</h3>` + mal.map((x) => `<div class="corr ko" style="text-align:left;align-self:stretch"><div class="r">${x.c.s ? 'Apto' : 'No apto'}</div><b>${esc(x.c.t)}</b><div>${esc(x.c.e)}</div><div class="tema">Tema ${esc(x.c.tema)}</div></div>`).join('') : '<p>¡Sin ningún fallo!</p>',
+			extra: mal.length ? `<h3 style="color:var(--naranja)">Tarjetas falladas</h3>` + mal.map((x) => `<div class="corr ko" style="text-align:left;align-self:stretch"><div class="r">${x.c.s ? 'Apto' : 'No apto'}</div><b>${esc(x.c.t)}</b><div>${esc(x.c.e)}</div><div class="tema">Tema <span>${esc(x.c.tema)}</span></div></div>`).join('') : '<p>¡Sin ningún fallo!</p>',
 			otra: () => vApto(r, volver, sid), volver});
 	}
 }
@@ -535,9 +612,8 @@ function vPlanifica(r, volver, sid) {
 		if (e.corto) return ['Basta con una sola pieza de viaje.', 'El viaje tiene que durar menos de 8 h.'];
 		if (e.conductor) return ['Necesitas: Conducción → Pausa → Conducción (la pausa puede ser de 45 min, o de 15 min y luego 30 min).', 'Cada tramo de conducción dura 4 h 30 min.'];
 		const sol = e.sol.map((x) => (e.id === 'equidos' && x[0] === 'A' ? ['D'] : x));
-		const orden = sol.map((x) => NOM[x[0]]).join(' → ');
 		const vs = sol.filter((x) => x[0] === 'V').map((x) => horas(x[1]));
-		return [`Necesitas ${sol.length} pieza${sol.length > 1 ? 's' : ''}: ${orden}.`, vs.length > 1 ? `Cada tramo de viaje dura ${vs[0]}.` : `El viaje dura ${vs[0]}.`];
+		return [`<span>Necesitas ${sol.length} piezas, en este orden:</span> ${sol.map((x) => `<span>${NOM[x[0]]}</span>`).join(' → ')}.`, vs.length > 1 ? `<span>Cada tramo de viaje dura ${vs[0]}.</span>` : `<span>El viaje dura ${vs[0]}.</span>`];
 	}
 	function pinta() {
 		tabs();
@@ -555,8 +631,8 @@ function vPlanifica(r, volver, sid) {
 			}).join('')}</div>
 			<div class="marcas">${[0, 4, 8, 12, 16, 20, 24, 28].map((x) => `<span style="left:${(x / 30) * 100}%">${x} h</span>`).join('')}</div></div>
 			<div class="barra"><span class="marcador">Total <b>${horas(total)}</b></span><span class="esp"></span>${s.ok1 ? '' : `<button class="btn sec peq" id="pista" ${s.pistas >= 2 ? 'disabled' : ''}>Pista</button><button class="btn sec peq" id="vaciar">Vaciar</button><button class="btn" id="comp1" ${s.piezas.length ? '' : 'disabled'}>Comprobar</button>`}</div>
-			${s.pistas && !s.ok1 ? `<div class="explica pista">${pistas(e).slice(0, s.pistas).map((t, i) => `<div><b>Pista ${i + 1}:</b> ${esc(t)}</div>`).join('')}</div>` : ''}
-			<div id="res1">${s.marcas ? (s.ok1 ? `<div class="explica bien"><div class="et">✓ ¡Bien planificado!</div>${esc(e.e)}<div class="ref">Tema ${esc(e.tema)}</div></div>` : `<div class="explica mal"><div class="et">✗ Revisa las piezas en naranja</div>${s.piezas.length < (e.sol || [1, 1, 1]).length ? 'Faltan piezas. ' : ''}Prueba otra vez.</div>`) : ''}</div></div>`;
+			${s.pistas && !s.ok1 ? `<div class="explica pista">${pistas(e).slice(0, s.pistas).map((t, i) => `<div><b>Pista ${i + 1}:</b> ${/^</.test(t) ? t : `<span>${esc(t)}</span>`}</div>`).join('')}</div>` : ''}
+			<div id="res1">${s.marcas ? (s.ok1 ? `<div class="explica bien"><div class="et">✓ ¡Bien planificado!</div>${esc(e.e)}<div class="ref">Tema <span>${esc(e.tema)}</span></div></div>` : `<div class="explica mal"><div class="et">✗ Revisa las piezas en naranja</div>${s.piezas.length < (e.sol || [1, 1, 1]).length ? '<span>Faltan piezas.</span> ' : ''}<span>Prueba otra vez.</span></div>`) : ''}</div></div>`;
 		if (s.ok1 && e.largo) {
 			if (!s.req) s.req = baraja(r.requisitos).map((q) => ({...q, m: false}));
 			h += `<div class="tarjeta panel" style="margin-top:18px"><h3>Paso 2 · ¿Qué necesita el vehículo en un viaje de más de 8 horas?</h3><p class="nota">Marca solo los requisitos reales.</p><div class="requisitos">${s.req.map((q, i) => `<label class="req ${s.reqMarcas ? (s.reqMarcas[i] ? 'ok' : 'ko') : ''}"><input type="checkbox" data-q="${i}" ${q.m ? 'checked' : ''} ${s.ok2 ? 'disabled' : ''}>${esc(q.t)}</label>`).join('')}</div>
@@ -608,7 +684,7 @@ function vInspecciona(r, volver, sid) {
 				const cls = res ? (o.ok ? 'ok' : res.k === k ? 'ko' : '') : '';
 				return `<button class="opcion ${cls}" data-k="${k}" ${res ? 'disabled' : ''}><span class="l">${LETRAS[k]}</span><span>${esc(o.o)}</span></button>`;
 			}).join('')}</div>`;
-			if (res) panel += `<div class="explica ${res.ok ? 'bien' : 'mal'}"><div class="et">${res.ok ? '✓ Correcto' : '✗ No es correcto'}</div>${res.ok ? '' : `La respuesta es: <b>${esc(pt.o[0])}</b>. `}${esc(pt.e)}<div class="ref">Tema ${esc(pt.tema)}</div></div>`;
+			if (res) panel += `<div class="explica ${res.ok ? 'bien' : 'mal'}"><div class="et">${res.ok ? '✓ Correcto' : '✗ No es correcto'}</div>${res.ok ? '' : `La respuesta es: <b>${esc(pt.o[0])}</b>. `}${esc(pt.e)}<div class="ref">Tema <span>${esc(pt.tema)}</span></div></div>`;
 		}
 		const malos = Object.entries(s.res).filter(([, v]) => !v.ok).length;
 		const todo = r.pestanas.every((p) => Object.keys(st[p.id].res).length === p.puntos.length);
@@ -664,7 +740,7 @@ function vOrdenar(cfg, cont) {
 		S.intentos++; $('#int', cont).textContent = S.intentos;
 		S.hueco.forEach((p, h) => { S.estado[h] = p === h ? 'ok' : 'ko'; });
 		const primero = S.estado.indexOf('ko');
-		if (primero < 0) { S.hecho = true; pinta(); $('#msg', cont).innerHTML = `<div class="aviso">✓ ¡Orden correcto${S.intentos === 1 ? ' a la primera' : ''}!</div>`; cfg.alTerminar($('#extra', cont), S.intentos); }
+		if (primero < 0) { S.hecho = true; pinta(); $('#msg', cont).innerHTML = `<div class="aviso">${S.intentos === 1 ? '✓ ¡Orden correcto a la primera!' : '✓ ¡Orden correcto!'}</div>`; cfg.alTerminar($('#extra', cont), S.intentos); }
 		else { pinta(); $('#msg', cont).innerHTML = `<div class="aviso ama">Pista: el paso ${primero + 1} no está en su sitio. Los pasos en verde ya no se mueven.</div>`; }
 	};
 	function pinta() {
@@ -693,7 +769,7 @@ function vOrdenaBat(r, volver, sid) {
 		tabs();
 		const s = r.situaciones.find((x) => x.id === act);
 		const c = $('#cuerpo');
-		c.innerHTML = `<h3>${esc(s.titulo)} <span class="nota">· Tema ${esc(s.tema)}</span></h3><div id="zona"></div>`;
+		c.innerHTML = `<h3>${esc(s.titulo)} <span class="nota">· Tema <span>${esc(s.tema)}</span></span></h3><div id="zona"></div>`;
 		vOrdenar({pasos: s.pasos, alTerminar: (ex, intentos) => {
 			const termina = () => {
 				hechas[s.id] = intentos; tabs();
@@ -710,7 +786,7 @@ function vOrdenaBat(r, volver, sid) {
 	}
 	function firmas(s, ex, termina) {
 		const ops = [...new Set(s.firmas)];
-		ex.insertAdjacentHTML('beforeend', `<div class="explica bien" id="firmas"><div class="et">Segundo paso: ¿quién firma cada parte?</div>${s.pasos.map((p, i) => `<div class="firma" style="margin-top:10px"><b>${i + 1}. ${esc(p)}</b><select data-i="${i}"><option value="">Elige quién firma…</option>${baraja(ops).map((o) => `<option>${esc(o)}</option>`).join('')}</select></div>`).join('')}<div class="barra"><button class="btn" id="compf">Comprobar firmas</button><span id="msgf"></span></div></div>`);
+		ex.insertAdjacentHTML('beforeend', `<div class="explica bien" id="firmas"><div class="et">Segundo paso: ¿quién firma cada parte?</div>${s.pasos.map((p, i) => `<div class="firma" style="margin-top:10px"><b>${i + 1}. ${esc(p)}</b><select data-i="${i}"><option value="">Elige quién firma…</option>${baraja(ops).map((o) => `<option value="${esc(o)}">${esc(o)}</option>`).join('')}</select></div>`).join('')}<div class="barra"><button class="btn" id="compf">Comprobar firmas</button><span id="msgf"></span></div></div>`);
 		$('#compf').onclick = () => {
 			let ok = 0;
 			$$('#firmas select').forEach((sel) => { const b = sel.value === s.firmas[+sel.dataset.i]; sel.style.borderColor = b ? 'var(--verde)' : 'var(--naranja)'; sel.style.background = b ? 'var(--verdecl)' : 'var(--naranjacl)'; if (b) ok++; });
@@ -732,7 +808,7 @@ function vOrdenaBat(r, volver, sid) {
 	function final() {
 		const primera = Object.values(hechas).filter((v) => v === 1).length;
 		pantallaFinal({id: sid, pct: Math.round((100 * primera) / 4), grande: '4 / 4', txt: `situaciones completadas · ${primera} a la primera`,
-			extra: `<ul class="lista-def" style="align-self:stretch">${r.situaciones.map((s) => `<li class="ok"><span class="num">✓</span><span>${esc(s.titulo)}: ${hechas[s.id]} intento${hechas[s.id] > 1 ? 's' : ''}</span></li>`).join('')}</ul>`, otra: () => vOrdenaBat(r, volver, sid), volver});
+			extra: `<ul class="lista-def" style="align-self:stretch">${r.situaciones.map((s) => `<li class="ok"><span class="num">✓</span><span><span>${esc(s.titulo)}</span> · <span>Intentos: ${hechas[s.id]}</span></span></li>`).join('')}</ul>`, otra: () => vOrdenaBat(r, volver, sid), volver});
 	}
 }
 function vOrdenaPorcino(a, volver, sid) {
@@ -871,5 +947,18 @@ const GIRO = (() => {
 	return {pinta};
 })();
 
+
+// ---------- reseña en Google ----------
+const RESENA_URL = 'https://www.google.com/maps/place/INOKUO+Formaci%C3%B3n+y+Consultoria+Agroalimentaria/@41.8507179,0.2940538,17z/data=!4m8!3m7!1s0x12a7759796af9b97:0x827ad40c18a1c4f!8m2!3d41.8507179!4d0.2940538!9m1!1b1!16s%2Fg%2F11j3rqfzy4';
+function avisoResena() {
+	let recien = false, visto = false;
+	try { recien = sessionStorage.getItem('inokuo-games-recien-entrado') === '1'; sessionStorage.removeItem('inokuo-games-recien-entrado'); visto = localStorage.getItem('inokuo-games-resena') === '1'; } catch (e) {}
+	if (!recien || visto || CURSO_FIJO) return;
+	try { localStorage.setItem('inokuo-games-resena', '1'); } catch (e) {}
+	setTimeout(() => abrirModal(`<div class="resena">${icoT('estrella') || ''}<div class="estrellas" aria-hidden="true">★★★★★</div><h2>¿Te gustan los juegos de INOKUO?</h2><p>Tu opinión nos ayuda mucho. ¿Nos dejas una reseña en Google? Solo te llevará un minuto.</p></div>`,
+		[['Dejar una reseña en Google', () => window.open(RESENA_URL, '_blank', 'noopener')], ['Ahora no', null]]), 600);
+}
+
 ruta();
+avisoResena();
 })();
