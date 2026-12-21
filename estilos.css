@@ -376,3 +376,10 @@ html[dir="rtl"] .cab .migas { direction: rtl; }
 html[dir="rtl"] .decide { direction: ltr; }
 #ac-entrar { justify-content: center; text-align: center; }
 .resena ~ * { justify-content: center; }
+/* móvil con sesión: 1.ª línea logo + idioma; 2.ª línea migas + Salir */
+@media (max-width: 700px) {
+	.cab { column-gap: 10px; }
+	.cab::after { content: ''; order: 4; flex-basis: 100%; height: 0; }
+	.cab .migas { flex: 1 1 0; min-width: 0; }
+	.cab .salir { order: 6; padding: 5px 12px; min-height: 32px; font-size: 13px; }
+}
